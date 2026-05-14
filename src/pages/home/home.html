@@ -1,0 +1,53 @@
+<section class="home">
+  <article class="hero">
+    <div class="hero__copy">
+      <p class="eyebrow">Attendance tracking suite</p>
+      <h1>Track the company day without spreadsheet chaos.</h1>
+      <p class="hero__lede">
+        Pulse Track keeps staff management, check-ins, check-outs, and edited
+        times in one simple flow for your operations team.
+      </p>
+
+      <div class="hero__actions">
+        <a class="primary-button" routerLink="/attendance">Open attendance</a>
+        <a class="secondary-button" routerLink="/staff">Manage staff</a>
+      </div>
+
+      @if (currentUser(); as user) {
+        <p class="hero__welcome">Signed in as {{ user.name }}.</p>
+      } @else {
+        <p class="hero__welcome">Sign in from the sticky header to start working.</p>
+      }
+    </div>
+
+    <div class="hero__panel">
+      <div class="stat-card">
+        <span>01</span>
+        <strong>Google sign-in</strong>
+        <p>Use the header sign-in button to connect your admin account.</p>
+      </div>
+
+      <div class="stat-card">
+        <span>02</span>
+        <strong>Single daily record</strong>
+        <p>Each staff member gets one attendance row per date, so duplicates are blocked.</p>
+      </div>
+
+      <div class="stat-card">
+        <span>03</span>
+        <strong>Edit time stamps</strong>
+        <p>Adjust check-in and check-out times directly from the attendance page.</p>
+      </div>
+    </div>
+  </article>
+
+  <section class="feature-grid" aria-label="Capabilities">
+    @for (item of highlights; track item.title) {
+      <article class="feature-card">
+        <p class="eyebrow">{{ item.eyebrow }}</p>
+        <h2>{{ item.title }}</h2>
+        <p>{{ item.body }}</p>
+      </article>
+    }
+  </section>
+</section>

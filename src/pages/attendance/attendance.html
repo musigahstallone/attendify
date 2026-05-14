@@ -1,0 +1,309 @@
+<section class="page">
+  @if (!currentUser()) {
+    <article class="empty-state">
+      <p class="eyebrow">Attendance desk</p>
+      <h2>Sign in to start tracking check-ins.</h2>
+      <p>
+        Authentication unlocks the attendance log, the staff roster, and every
+        edit for your company records.
+      </p>
+    </article>
+  } @else {
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Attendance desk</p>
+        <h2>Keep one attendance row per staff member per day.</h2>
+        <p>
+          Admin users can edit attendance in a modal. Everyone else sees the
+          rows linked to their email only.
+        </p>
+      </div>
+
+      <div class="summary-pills">
+        <span>{{ todayCount() }} today</span>
+        <span>{{ lateCount() }} late</span>
+        <span>{{ openCount() }} open</span>
+      </div>
+    </header>
+
+    @if (banner()) {
+      <p class="inline-banner" role="status">{{ banner() }}</p>
+    }
+
+    <div class="layout">
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <p class="panel__eyebrow">Your profile</p>
+            <h3>Access overview</h3>
+          </div>
+
+          <span class="count-pill">{{ accessLabel() }}</span>
+        </div>
+
+        @if (currentUser(); as user) {
+          <article class="profile-card">
+            <div class="profile-card__heading">
+              <div>
+                <strong>{{ user.name }}</strong>
+                <p>{{ user.email }}</p>
+              </div>
+
+              <span class="profile-card__badge">{{ accessLabel() }}</span>
+            </div>
+
+            @if (currentStaffMember(); as linked) {
+              <p class="profile-card__meta">
+                Linked staff record: {{ linked.fullName }} | {{ linked.department }}
+              </p>
+            } @else {
+              <p class="profile-card__meta">
+                No staff profile is linked to this email yet.
+              </p>
+            }
+          </article>
+        }
+
+        <p class="helper-note">{{ modalHelper() }}</p>
+
+        @if (isAdmin()) {
+          <button
+            type="button"
+            class="primary-button"
+            (click)="openCreateAttendanceModal()"
+          >
+            Add attendance in modal
+          </button>
+        }
+      </section>
+
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <p class="panel__eyebrow">Attendance log</p>
+            <h3>Filtered records</h3>
+          </div>
+
+          <span class="count-pill">{{ visibleAttendanceRows().length }}</span>
+        </div>
+
+        @if (!visibleAttendanceRows().length) {
+          <div class="empty-list">
+            <strong>No visible attendance rows yet.</strong>
+            <p>
+              If you are not the admin email, this view only shows the attendance
+              records linked to your staff profile.
+            </p>
+          </div>
+        } @else {
+          <div class="attendance-list" role="list" aria-label="Attendance list">
+            @for (record of visibleAttendanceRows(); track record.id) {
+              <article class="attendance-card" role="listitem">
+                <div class="attendance-card__heading">
+                  <div>
+                    <strong>{{ staffName(record.staffId) }}</strong>
+                    <p>{{ staffDepartment(record.staffId) }} | {{ recordDateLabel(record) }}</p>
+                  </div>
+
+                  <span
+                    class="status-pill"
+                    [class.status-pill--late]="record.status === 'Late'"
+                    [class.status-pill--present]="record.status === 'Present'"
+                    [class.status-pill--absent]="record.status === 'Absent'"
+                  >
+                    {{ record.status }}
+                  </span>
+                </div>
+
+                <div class="attendance-card__meta">
+                  <span>
+                    <small>Check-in</small>
+                    <strong>{{ recordTimeRange(record).checkIn }}</strong>
+                  </span>
+
+                  <span>
+                    <small>Check-out</small>
+                    @if (record.checkOut) {
+                      <strong>{{ recordTimeRange(record).checkOut }}</strong>
+                    } @else {
+                      <strong class="muted">Open</strong>
+                    }
+                  </span>
+
+                  <span>
+                    <small>Hours</small>
+                    <strong>{{ recordWorkedHours(record) ?? '--' }}</strong>
+                  </span>
+                </div>
+
+                @if (isAdmin()) {
+                  <div class="attendance-card__actions">
+                    <button
+                      type="button"
+                      class="text-button"
+                      (click)="openEditAttendanceModal(record)"
+                    >
+                      Edit
+                    </button>
+
+                    @if (!record.checkOut) {
+                      <button
+                        type="button"
+                        class="text-button"
+                        [disabled]="busy()"
+                        (click)="openCheckoutAttendanceModal(record)"
+                      >
+                        Check out now
+                      </button>
+                    }
+
+                    <button
+                      type="button"
+                      class="danger-button"
+                      [disabled]="busy()"
+                      (click)="deleteAttendance(record)"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>
+    </div>
+
+    @if (attendanceFormOpen()) {
+      <div class="modal-backdrop" (click)="closeAttendanceModal()">
+        <section
+          class="modal-card"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="attendance-modal-title"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="modal-card__header">
+            <div>
+              <p class="modal-card__eyebrow">Attendance modal</p>
+              <h3 id="attendance-modal-title">{{ modalTitle() }}</h3>
+            </div>
+
+            <!-- <button type="button" class="modal-card__close" (click)="closeAttendanceModal()">Close</button>-->
+            <span class="material-symbols-outlined"
+                  (click)="closeAttendanceModal()"
+                  style="cursor: pointer">close</span>
+          </div>
+
+          <form class="attendance-form" [formGroup]="attendanceForm" (ngSubmit)="submitAttendance()">
+            <div class="modal-card__body">
+              <div class="form-grid">
+                <label>
+                  <span>Staff member</span>
+                  <select formControlName="staffId" [disabled]="!canEditIdentityFields()">
+                    <option value="">Select a staff member</option>
+                    @for (member of staffMembers(); track member.id) {
+                      <option [value]="member.id">
+                        {{ member.fullName }} | {{ member.department }}
+                      </option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  <span>Date</span>
+                  <input
+                    type="date"
+                    formControlName="dateKey"
+                    [disabled]="!canEditIdentityFields()"
+                  />
+                </label>
+              </div>
+
+              <div class="form-grid">
+                <label>
+                  <span>Check-in time</span>
+                  <input type="time" formControlName="checkInTime" />
+                </label>
+
+                <label>
+                  <span>Check-out time</span>
+                  <input type="time" formControlName="checkOutTime" />
+                </label>
+              </div>
+
+              <label>
+                <span>Status</span>
+                <select formControlName="status">
+                  @for (status of statusOptions; track status) {
+                    <option [value]="status">{{ status }}</option>
+                  }
+                </select>
+              </label>
+            </div>
+
+            <div class="modal-card__actions">
+              <button type="submit" class="primary-button" [disabled]="busy()">
+                {{ formActionLabel() }}
+              </button>
+
+              <button type="button" class="secondary-button" (click)="closeAttendanceModal()">
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }
+
+    @if (deleteTarget(); as record) {
+      <div class="modal-backdrop" (click)="dismissDeleteAttendance()">
+        <section
+          class="modal-card modal-card--narrow"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="attendance-delete-title"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="modal-card__header">
+            <div>
+              <p class="modal-card__eyebrow">Delete attendance</p>
+              <h3 id="attendance-delete-title">
+                Remove {{ staffName(record.staffId) }}?
+              </h3>
+            </div>
+
+            <button
+              type="button"
+              class="modal-card__close"
+              (click)="dismissDeleteAttendance()"
+            >
+              Close
+            </button>
+          </div>
+
+          <div class="modal-card__body">
+            <p class="helper-note">
+              This will permanently remove the attendance row for this date.
+            </p>
+          </div>
+
+          <div class="modal-card__actions">
+            <button type="button" class="secondary-button" (click)="dismissDeleteAttendance()">
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              class="danger-button"
+              [disabled]="busy()"
+              (click)="confirmDeleteAttendance()"
+            >
+              Delete
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+  }
+</section>

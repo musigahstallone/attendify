@@ -1,0 +1,271 @@
+<section class="page">
+  @if (!currentUser()) {
+    <article class="empty-state">
+      <p class="eyebrow">Staff registry</p>
+      <h2>Sign in to manage the company roster.</h2>
+      <p>
+        Once you are signed in, this page lets you review your profile and, for
+        the admin email, manage the staff roster in centered modals.
+      </p>
+    </article>
+  } @else {
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Staff registry</p>
+        <h2>Build the roster the attendance page depends on.</h2>
+        <p>
+          Admin users can manage the roster. Everyone else only sees the profile
+          linked to their email.
+        </p>
+      </div>
+
+      <div class="summary-pills">
+        <span>{{ visibleStaffMembers().length }} visible</span>
+        <span>{{ departmentCount() }} departments</span>
+      </div>
+    </header>
+
+    <!-- @if (banner()) {
+      <p class="inline-banner" role="status">{{ banner() }}</p>
+    } -->
+
+    <div class="layout">
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <p class="panel__eyebrow">Your profile</p>
+            <h3>Access overview</h3>
+          </div>
+
+          <span class="count-pill">{{ accessLabel() }}</span>
+        </div>
+
+        <article class="profile-card">
+          <div class="profile-card__heading">
+            <div>
+              <strong>{{ currentUser()?.name }}</strong>
+              <p>{{ currentUser()?.email }}</p>
+            </div>
+
+            <span class="profile-card__badge">{{ accessLabel() }}</span>
+          </div>
+
+          @if (linkedStaffMember(); as linked) {
+            <p class="profile-card__meta">
+              Linked staff record: {{ linked.department }} | {{ linked.role }}
+            </p>
+          } @else {
+            <p class="profile-card__meta">
+              No staff record is linked to this email yet.
+            </p>
+          }
+        </article>
+
+        <p class="helper-note">{{ profileHelper() }}</p>
+
+        @if (isAdmin()) {
+          <button type="button" class="primary-button" (click)="openCreateStaffModal()">
+            Add staff in modal
+          </button>
+        }
+      </section>
+
+      <section class="panel">
+        <div class="panel__header">
+          <div>
+            <p class="panel__eyebrow">Current roster</p>
+            <h3>Filtered members</h3>
+          </div>
+
+          <span class="count-pill">{{ visibleStaffMembers().length }}</span>
+        </div>
+
+        @if (!visibleStaffMembers().length) {
+          <div class="empty-list">
+            <strong>No visible staff yet.</strong>
+            <p>
+              If you are not the admin email, your roster view only shows the
+              profile linked to your account.
+            </p>
+          </div>
+        } @else {
+          <div class="staff-list">
+            @for (member of visibleStaffMembers(); track member.id) {
+              <article class="staff-card">
+                <div class="staff-card__heading">
+                  <div>
+                    <strong>{{ member.fullName }}</strong>
+                    <p>{{ member.department }}</p>
+                  </div>
+
+                  <span class="staff-card__badge">{{ member.role }}</span>
+                </div>
+
+                <p class="staff-card__contact">
+                  {{ member.email }} <span aria-hidden="true">|</span> {{ member.phone }}
+                </p>
+
+                @if (isAdmin()) {
+                  <div class="staff-card__actions">
+                    <button type="button" class="text-button" (click)="editStaff(member)">
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      class="danger-button"
+                      [disabled]="busy()"
+                      (click)="deleteStaff(member)"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                }
+              </article>
+            }
+          </div>
+        }
+      </section>
+    </div>
+
+    @if (staffFormOpen()) {
+      <div class="modal-backdrop" (click)="closeStaffModal()">
+        <section
+          class="modal-card modal-card--narrow"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="staff-modal-title"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="modal-card__header">
+            <div>
+              <p class="modal-card__eyebrow">Staff modal</p>
+              <h3 id="staff-modal-title">{{ formTitle() }}</h3>
+            </div>
+
+            <!-- <button type="button" class="modal-card__close" (click)="closeStaffModal()">Close</button></div>-->
+            <span class="material-symbols-outlined"
+                  (click)="closeStaffModal()"
+                  style="cursor: pointer">close</span>
+
+          </div>
+          <form class="staff-form" [formGroup]="staffForm" (ngSubmit)="submitStaff()">
+            <div class="modal-card__body">
+              @if (banner()) {
+                <p class="inline-banner" role="status">{{ banner() }}</p>
+              }
+              <label>
+                <span>Full name</span>
+                <input type="text" formControlName="fullName" placeholder="Jane Doe" />
+                @if (staffForm.controls.fullName.touched && staffForm.controls.fullName.invalid) {
+                  <small>Enter at least three characters.</small>
+                }
+              </label>
+
+              <label>
+                <span>Email</span>
+                <input
+                  type="email"
+                  formControlName="email"
+                  placeholder="jane@company.com"
+                />
+                @if (staffForm.controls.email.touched && staffForm.controls.email.invalid) {
+                  <small>Use a valid work email address.</small>
+                }
+              </label>
+
+              <label>
+                <span>Phone</span>
+                <input
+                  type="tel"
+                  formControlName="phone"
+                  placeholder="+254 700 000 000"
+                />
+                @if (staffForm.controls.phone.touched && staffForm.controls.phone.invalid) {
+                  <small>Add a direct contact number.</small>
+                }
+              </label>
+
+              <div class="split-fields">
+                <label>
+                  <span>Department</span>
+                  <select formControlName="department">
+                    @for (department of departmentOptions; track department) {
+                      <option [value]="department">{{ department }}</option>
+                    }
+                  </select>
+                </label>
+
+                <label>
+                  <span>Role</span>
+                  <select formControlName="role">
+                    @for (role of roleOptions; track role) {
+                      <option [value]="role">{{ role }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div class="modal-card__actions">
+              <button type="submit" class="primary-button" [disabled]="busy()">
+                {{ editingId() ? 'Save changes' : 'Add staff' }}
+              </button>
+
+              <button type="button" class="secondary-button" (click)="resetForm()">
+                Reset
+              </button>
+
+              <button type="button" class="text-button" (click)="closeStaffModal()">
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+    }
+
+    @if (deleteTarget(); as member) {
+      <div class="modal-backdrop" (click)="dismissDeleteModal()">
+        <section
+          class="modal-card modal-card--narrow"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="staff-delete-title"
+          (click)="$event.stopPropagation()"
+        >
+          <div class="modal-card__header">
+            <div>
+              <p class="modal-card__eyebrow">Delete staff</p>
+              <h3 id="staff-delete-title">Remove {{ member.fullName }}?</h3>
+            </div>
+
+            <button type="button" class="modal-card__close" (click)="dismissDeleteModal()">
+              Close
+            </button>
+          </div>
+
+          <div class="modal-card__body">
+            <p class="helper-note">
+              This will permanently remove the staff profile from the roster.
+            </p>
+          </div>
+
+          <div class="modal-card__actions">
+            <button type="button" class="secondary-button" (click)="dismissDeleteModal()">
+              Cancel
+            </button>
+
+            <button
+              type="button"
+              class="danger-button"
+              [disabled]="busy()"
+              (click)="confirmDeleteStaff()"
+            >
+              Delete
+            </button>
+          </div>
+        </section>
+      </div>
+    }
+  }
+</section>
